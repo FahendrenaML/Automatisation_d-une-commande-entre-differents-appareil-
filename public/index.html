@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Le Jardin By Pass</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;1,400&family=Lato:wght@300;400;700&display=swap" rel="stylesheet"/>
+  <!-- Socket.IO chargé depuis le serveur local -->
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --vert-fonce: #2d4a2d;
+      --vert-moyen: #4a7c4a;
+      --vert-clair: #8db87a;
+      --creme: #f5f0e8;
+      --beige: #e8dfc8;
+      --terre: #8b6f47;
+      --blanc: #fdfaf4;
+      --rouge: #c0392b;
+      --ombre: rgba(45,74,45,0.15);
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Lato',sans-serif; background:var(--creme); min-height:100vh; }
+
+    .ecran { display:none; min-height:100vh; flex-direction:column; }
+    .ecran.actif { display:flex; }
+
+    /* CONNEXION INDICATOR */
+    .connexion-bar {
+      background: #1a1a1a;
+      color: white;
+      padding: 4px 16px;
+      font-size: 0.72rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      letter-spacing: 1px;
+    }
+    .dot { width:8px; height:8px; border-radius:50%; background:#ff4444; display:inline-block; }
+    .dot.connecte { background:#44ff88; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+    /* HEADER */
+    .header {
+      background:var(--vert-fonce); color:var(--creme);
+      padding:16px 24px; display:flex; align-items:center;
+      justify-content:space-between; box-shadow:0 4px 20px var(--ombre);
+    }
+    .header-left { display:flex; align-items:center; gap:12px; }
+    .logo-leaf { font-size:26px; animation:sway 3s ease-in-out infinite; }
+    @keyframes sway { 0%,100%{transform:rotate(-5deg)} 50%{transform:rotate(5deg)} }
+    .logo-text h1 { font-family:'Playfair Display',serif; font-size:1.3rem; }
+    .logo-text span { font-size:0.65rem; letter-spacing:2px; text-transform:uppercase; color:var(--vert-clair); }
+    .btn-retour {
+      background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2);
+      color:var(--creme); padding:8px 16px; border-radius:20px;
+      cursor:pointer; font-family:'Lato',sans-serif; font-size:0.85rem; transition:all 0.2s;
+    }
+    .btn-retour:hover { background:rgba(255,255,255,0.2); }
+
+    /* ACCUEIL */
+    #ecran-accueil .corps {
+      flex:1; display:flex; flex-direction:column;
+      align-items:center; padding:32px 24px; gap:32px;
+    }
+    .section-label { font-family:'Playfair Display',serif; font-size:1rem; color:var(--vert-fonce); text-align:center; }
+    .sous-label { font-size:0.75rem; color:var(--terre); text-align:center; margin-bottom:16px; letter-spacing:1px; text-transform:uppercase; }
+    .serveurs-zone { width:100%; max-width:700px; }
+    .serveurs-grid { display:flex; flex-wrap:wrap; gap:14px; justify-content:center; margin-bottom:16px; }
+    .serveur-carte {
+      background:var(--blanc); border:2px solid var(--beige); border-radius:16px;
+      padding:18px 22px; cursor:pointer; transition:all 0.25s;
+      display:flex; flex-direction:column; align-items:center; gap:8px;
+      min-width:110px; position:relative;
+    }
+    .serveur-carte:hover { border-color:var(--vert-clair); transform:translateY(-3px); box-shadow:0 8px 24px var(--ombre); }
+    .serveur-avatar {
+      width:52px; height:52px; border-radius:50%;
+      background:linear-gradient(135deg,var(--vert-clair),var(--vert-moyen));
+      display:flex; align-items:center; justify-content:center;
+      font-size:1.4rem; color:white; font-weight:700; font-family:'Playfair Display',serif;
+    }
+    .serveur-nom { font-size:0.85rem; font-weight:700; color:var(--vert-fonce); }
+    .serveur-stats { font-size:0.7rem; color:var(--terre); }
+    .suppr-serveur {
+      position:absolute; top:6px; right:8px; background:transparent; border:none;
+      color:rgba(139,111,71,0.4); cursor:pointer; font-size:0.85rem; transition:color 0.2s;
+    }
+    .suppr-serveur:hover { color:var(--rouge); }
+    .ajouter-serveur { display:flex; gap:10px; justify-content:center; }
+    .input-nom {
+      padding:10px 16px; border:2px solid var(--beige); border-radius:12px;
+      background:var(--blanc); font-family:'Lato',sans-serif; font-size:0.9rem;
+      color:var(--vert-fonce); outline:none; transition:border-color 0.2s; width:200px;
+    }
+    .input-nom:focus { border-color:var(--vert-clair); }
+    .btn-ajouter {
+      background:var(--vert-moyen); color:white; border:none; border-radius:12px;
+      padding:10px 18px; font-family:'Lato',sans-serif; font-weight:700;
+      cursor:pointer; transition:all 0.2s; font-size:0.9rem;
+    }
+    .btn-ajouter:hover { background:var(--vert-fonce); }
+    .btn-commencer {
+      background:linear-gradient(135deg,var(--vert-clair),var(--vert-moyen));
+      color:white; border:none; border-radius:16px; padding:18px 48px;
+      font-family:'Playfair Display',serif; font-size:1.1rem; font-style:italic;
+      cursor:pointer; box-shadow:0 4px 20px rgba(74,124,74,0.4); transition:all 0.25s;
+    }
+    .btn-commencer:hover { transform:translateY(-2px); }
+    .btn-commencer:disabled { opacity:0.4; cursor:not-allowed; transform:none; }
+
+    /* NAV TABS */
+    .nav-tabs { display:flex; background:var(--vert-fonce); border-top:1px solid rgba(255,255,255,0.1); }
+    .nav-tab {
+      flex:1; padding:12px; background:transparent; border:none;
+      color:rgba(245,240,232,0.5); font-family:'Lato',sans-serif; font-size:0.8rem;
+      font-weight:700; cursor:pointer; letter-spacing:1px; text-transform:uppercase;
+      transition:all 0.2s; border-bottom:3px solid transparent;
+    }
+    .nav-tab.actif { color:var(--vert-clair); border-bottom-color:var(--vert-clair); }
+
+    /* ÉCRAN COMMANDE */
+    .info-bar {
+      background:var(--blanc); border-bottom:2px solid var(--beige);
+      padding:12px 24px; display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+    }
+    .info-chip {
+      background:var(--creme); border:1px solid var(--beige); border-radius:20px;
+      padding:6px 14px; font-size:0.8rem; font-weight:700; color:var(--vert-fonce);
+      display:flex; align-items:center; gap:6px;
+    }
+    .info-chip.vert { background:#f0f7ee; border-color:var(--vert-clair); }
+    .table-bar {
+      background:var(--blanc); border-bottom:2px solid var(--beige);
+      padding:10px 24px; display:flex; align-items:center; gap:10px; overflow-x:auto;
+    }
+    .table-bar label { font-size:0.72rem; font-weight:700; color:var(--vert-fonce); text-transform:uppercase; letter-spacing:1px; white-space:nowrap; }
+    .table-btn {
+      background:var(--creme); border:2px solid var(--beige); color:var(--vert-fonce);
+      padding:7px 14px; border-radius:20px; font-family:'Lato',sans-serif;
+      font-weight:700; font-size:0.82rem; cursor:pointer; transition:all 0.2s; white-space:nowrap;
+    }
+    .table-btn:hover,.table-btn.actif { background:var(--vert-fonce); border-color:var(--vert-fonce); color:var(--creme); }
+
+    #ecran-commande .corps { flex:1; display:grid; grid-template-columns:1fr 320px; }
+    .menu-zone { padding:20px 24px; overflow-y:auto; }
+    .section-titre {
+      font-family:'Playfair Display',serif; font-size:1rem; color:var(--vert-fonce);
+      margin-bottom:14px; display:flex; align-items:center; gap:10px;
+    }
+    .section-titre::after { content:''; flex:1; height:1px; background:linear-gradient(to right,var(--vert-clair),transparent); }
+    .plats-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin-bottom:24px; }
+    .plat-card {
+      background:var(--blanc); border:2px solid var(--beige); border-radius:14px;
+      padding:14px; cursor:pointer; transition:all 0.22s; position:relative; overflow:hidden;
+    }
+    .plat-card::before {
+      content:''; position:absolute; top:0; left:0; right:0; height:3px;
+      background:linear-gradient(to right,var(--vert-clair),var(--vert-moyen));
+      transform:scaleX(0); transition:transform 0.22s;
+    }
+    .plat-card:hover::before,.plat-card.selectionne::before { transform:scaleX(1); }
+    .plat-card:hover { border-color:var(--vert-clair); transform:translateY(-2px); box-shadow:0 6px 20px var(--ombre); }
+    .plat-card.selectionne { border-color:var(--vert-moyen); background:#f0f7ee; }
+    .plat-emoji { font-size:1.8rem; margin-bottom:6px; display:block; }
+    .plat-nom { font-family:'Playfair Display',serif; font-size:0.85rem; color:var(--vert-fonce); font-weight:600; margin-bottom:3px; line-height:1.3; }
+    .plat-prix { font-size:0.75rem; color:var(--terre); font-weight:700; }
+    .plat-qty { display:flex; align-items:center; gap:6px; margin-top:8px; }
+    .qty-btn {
+      width:26px; height:26px; border-radius:50%; border:2px solid var(--vert-moyen);
+      background:transparent; color:var(--vert-fonce); font-size:1rem; font-weight:700;
+      cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.15s;
+    }
+    .qty-btn:hover { background:var(--vert-moyen); color:white; }
+    .qty-num { font-weight:700; color:var(--vert-fonce); min-width:18px; text-align:center; font-size:0.9rem; }
+    .note-zone { padding:0 24px 20px; }
+    .note-zone textarea {
+      width:100%; padding:10px 14px; border:2px solid var(--beige); border-radius:10px;
+      background:var(--blanc); font-family:'Lato',sans-serif; font-size:0.88rem;
+      color:var(--vert-fonce); resize:none; height:60px; transition:border-color 0.2s;
+    }
+    .note-zone textarea:focus { outline:none; border-color:var(--vert-clair); }
+
+    /* PANIER */
+    .panier { background:var(--vert-fonce); color:var(--creme); display:flex; flex-direction:column; box-shadow:-4px 0 24px var(--ombre); }
+    .panier-header { padding:20px 18px 14px; border-bottom:1px solid rgba(255,255,255,0.1); }
+    .panier-header h2 { font-family:'Playfair Display',serif; font-size:1rem; font-style:italic; }
+    .panier-header p { font-size:0.7rem; color:var(--vert-clair); letter-spacing:1px; text-transform:uppercase; margin-top:2px; }
+    .panier-items { flex:1; overflow-y:auto; padding:14px 18px; }
+    .panier-vide { text-align:center; padding:32px 0; color:rgba(245,240,232,0.35); font-size:0.82rem; font-style:italic; }
+    .panier-vide .icon { font-size:2.2rem; display:block; margin-bottom:8px; }
+    .panier-item {
+      display:flex; justify-content:space-between; align-items:center;
+      padding:9px 0; border-bottom:1px solid rgba(255,255,255,0.08);
+      animation:slideIn 0.3s ease;
+    }
+    @keyframes slideIn { from{opacity:0;transform:translateX(10px)} to{opacity:1;transform:translateX(0)} }
+    .panier-item .nom { font-size:0.85rem; font-weight:700; color:var(--creme); }
+    .panier-item .prix { font-size:0.72rem; color:var(--vert-clair); margin-top:2px; }
+    .panier-item-right { display:flex; align-items:center; gap:6px; }
+    .panier-qty { background:rgba(141,184,122,0.2); border:1px solid var(--vert-clair); color:var(--creme); border-radius:7px; padding:2px 7px; font-size:0.78rem; font-weight:700; }
+    .suppr-btn { background:transparent; border:none; color:rgba(245,240,232,0.35); cursor:pointer; font-size:0.95rem; padding:3px; transition:color 0.2s; }
+    .suppr-btn:hover { color:#ff6b6b; }
+    .panier-footer { padding:14px 18px 18px; border-top:1px solid rgba(255,255,255,0.1); }
+    .total-ligne { display:flex; justify-content:space-between; margin-bottom:12px; }
+    .total-label { font-size:0.75rem; color:var(--vert-clair); text-transform:uppercase; letter-spacing:1px; }
+    .total-montant { font-family:'Playfair Display',serif; font-size:1.1rem; color:var(--creme); font-weight:600; }
+    .btn-envoyer {
+      width:100%; background:linear-gradient(135deg,var(--vert-clair),var(--vert-moyen));
+      color:white; border:none; border-radius:12px; padding:14px;
+      font-family:'Playfair Display',serif; font-size:0.95rem; font-style:italic;
+      cursor:pointer; transition:all 0.25s; box-shadow:0 4px 14px rgba(74,124,74,0.4);
+    }
+    .btn-envoyer:hover { transform:translateY(-2px); }
+    .btn-envoyer:disabled { opacity:0.35; cursor:not-allowed; transform:none; }
+
+    /* CUISINE */
+    #ecran-cuisine .corps { flex:1; padding:24px; overflow-y:auto; }
+    .cuisine-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; }
+    .commande-card {
+      background:var(--blanc); border:2px solid var(--beige); border-radius:16px;
+      overflow:hidden; box-shadow:0 4px 16px var(--ombre);
+      animation:apparaitre 0.4s ease;
+    }
+    @keyframes apparaitre { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+    .commande-card-header { background:var(--vert-fonce); color:var(--creme); padding:12px 16px; }
+    .commande-num { font-family:'Playfair Display',serif; font-size:1rem; font-weight:600; }
+    .commande-meta { font-size:0.72rem; color:var(--vert-clair); margin-top:2px; }
+    .commande-items { padding:14px 16px; }
+    .commande-ligne { display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid var(--beige); font-size:0.88rem; color:var(--vert-fonce); }
+    .commande-ligne:last-child { border-bottom:none; }
+    .commande-note { background:var(--creme); padding:8px 12px; margin:10px 0 0; border-radius:8px; font-size:0.78rem; color:var(--terre); font-style:italic; }
+    .commande-footer { padding:12px 16px; border-top:2px solid var(--beige); }
+    .btn-valider {
+      width:100%; background:linear-gradient(135deg,#27ae60,#1e8449);
+      color:white; border:none; border-radius:10px; padding:12px;
+      font-family:'Lato',sans-serif; font-weight:700; font-size:0.9rem;
+      cursor:pointer; transition:all 0.2s; box-shadow:0 3px 12px rgba(39,174,96,0.3);
+    }
+    .btn-valider:hover { transform:translateY(-1px); }
+    .cuisine-vide { text-align:center; padding:80px 0; color:rgba(45,74,45,0.3); }
+    .cuisine-vide .icon { font-size:3rem; display:block; margin-bottom:12px; }
+    .cuisine-vide p { font-family:'Playfair Display',serif; font-size:1.1rem; font-style:italic; }
+
+    /* HISTORIQUE */
+    #ecran-historique .corps { flex:1; padding:24px; overflow-y:auto; }
+    .histo-serveur { margin-bottom:28px; }
+    .histo-serveur-titre { font-family:'Playfair Display',serif; font-size:1rem; color:var(--vert-fonce); margin-bottom:12px; display:flex; align-items:center; gap:10px; }
+    .histo-serveur-titre::after { content:''; flex:1; height:1px; background:linear-gradient(to right,var(--vert-clair),transparent); }
+    .histo-table { width:100%; border-collapse:collapse; background:var(--blanc); border-radius:12px; overflow:hidden; box-shadow:0 2px 12px var(--ombre); }
+    .histo-table th { background:var(--vert-fonce); color:var(--creme); padding:10px 14px; text-align:left; font-size:0.75rem; letter-spacing:1px; text-transform:uppercase; }
+    .histo-table td { padding:10px 14px; font-size:0.85rem; color:var(--vert-fonce); border-bottom:1px solid var(--beige); }
+    .histo-table tr:last-child td { border-bottom:none; }
+    .badge-valide { background:#e8f8ee; color:#1e8449; padding:3px 10px; border-radius:20px; font-size:0.72rem; font-weight:700; }
+    .histo-vide { text-align:center; padding:60px 0; color:rgba(45,74,45,0.3); font-style:italic; }
+
+    /* BADGE CUISINE */
+    .badge-cuisine { background:var(--rouge); color:white; border-radius:50%; width:18px; height:18px; font-size:0.65rem; font-weight:700; display:none; align-items:center; justify-content:center; margin-left:4px; }
+
+    /* TOAST */
+    .toast {
+      position:fixed; bottom:28px; left:50%;
+      transform:translateX(-50%) translateY(80px);
+      background:var(--vert-fonce); color:var(--creme);
+      padding:13px 26px; border-radius:28px; font-size:0.88rem; font-weight:700;
+      box-shadow:0 8px 28px rgba(0,0,0,0.25); transition:transform 0.4s cubic-bezier(0.34,1.56,0.64,1);
+      z-index:999; border:1px solid var(--vert-clair);
+    }
+    .toast.show { transform:translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<!-- ════ ÉCRAN ACCUEIL ════ -->
+<div id="ecran-accueil" class="ecran actif">
+  <div class="connexion-bar">
+    <span class="dot" id="dot"></span>
+    <span id="statut-connexion">Connexion au serveur...</span>
+  </div>
+  <div class="header">
+    <div class="header-left">
+      <span class="logo-leaf">🌿</span>
+      <div class="logo-text">
+        <h1>Le Jardin By Pass</h1>
+        <span>Système de commande</span>
+      </div>
+    </div>
+  </div>
+  <div class="corps">
+    <div class="serveurs-zone">
+      <p class="section-label">Serveurs présents aujourd'hui</p>
+      <p class="sous-label" style="margin-top:4px;">Ajoutez les serveurs du service</p>
+      <div class="serveurs-grid" id="serveurs-grid"></div>
+      <div class="ajouter-serveur">
+        <input class="input-nom" id="input-serveur" type="text" placeholder="Nom du serveur..." maxlength="20"
+          onkeydown="if(event.key==='Enter') ajouterServeur()"/>
+        <button class="btn-ajouter" onclick="ajouterServeur()">+ Ajouter</button>
+      </div>
+    </div>
+    <button class="btn-commencer" id="btn-commencer" onclick="allerCommande()" disabled>
+      Commencer le service ✦
+    </button>
+  </div>
+</div>
+
+<!-- ════ ÉCRAN COMMANDE ════ -->
+<div id="ecran-commande" class="ecran">
+  <div class="connexion-bar">
+    <span class="dot" id="dot2"></span>
+    <span id="statut-connexion2">Connexion...</span>
+  </div>
+  <div class="header">
+    <div class="header-left">
+      <span class="logo-leaf">🌿</span>
+      <div class="logo-text"><h1>Le Jardin By Pass</h1><span>Prise de commande</span></div>
+    </div>
+    <button class="btn-retour" onclick="allerAccueil()">← Accueil</button>
+  </div>
+  <div class="info-bar">
+    <div class="info-chip">👤 <strong id="info-serveur">—</strong></div>
+    <div class="info-chip vert">🪑 <strong id="info-table">—</strong></div>
+    <div class="info-chip">🎫 <strong id="info-num">CMD-001</strong></div>
+  </div>
+  <div class="table-bar" style="background:var(--creme); border-bottom:none;">
+    <label>Serveur :</label>
+    <div id="serveur-tabs" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+  </div>
+  <div class="table-bar">
+    <label>Table :</label>
+    <div id="table-tabs" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+  </div>
+  <div class="corps">
+    <div>
+      <div class="menu-zone">
+        <h2 class="section-titre">🍽️ Plats</h2>
+        <div class="plats-grid" id="plats-grid"></div>
+      </div>
+      <div class="note-zone">
+        <h2 class="section-titre" style="padding-bottom:10px;">📝 Note cuisine</h2>
+        <textarea id="note-cmd" placeholder="Ex : sans piment, allergie..."></textarea>
+      </div>
+    </div>
+    <div class="panier">
+      <div class="panier-header">
+        <h2>Commande en cours</h2>
+        <p id="panier-sous-titre">Sélectionnez un serveur et une table</p>
+      </div>
+      <div class="panier-items" id="panier-items">
+        <div class="panier-vide"><span class="icon">🍃</span>Panier vide</div>
+      </div>
+      <div class="panier-footer">
+        <div class="total-ligne">
+          <span class="total-label">Total</span>
+          <span class="total-montant" id="total-montant">0 Ar</span>
+        </div>
+        <button class="btn-envoyer" id="btn-envoyer" onclick="envoyerCommande()" disabled>
+          Envoyer à la cuisine ✦
+        </button>
+      </div>
+    </div>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab actif" onclick="allerEcran('commande')">🧾 Commande</button>
+    <button class="nav-tab" onclick="allerEcran('cuisine')">👨‍🍳 Cuisine <span class="badge-cuisine" id="badge-cuisine">0</span></button>
+    <button class="nav-tab" onclick="allerEcran('historique')">📋 Historique</button>
+    <button class="nav-tab" onclick="allerEcran('stats')">📊 Stats</button>
+  </div>
+</div>
+
+<!-- ════ ÉCRAN STATS ════ -->
+<div id="ecran-stats" class="ecran">
+  <div class="connexion-bar">
+    <span class="dot" id="dot5"></span>
+    <span id="statut-connexion5">Connexion...</span>
+  </div>
+  <div class="header">
+    <div class="header-left">
+      <span class="logo-leaf">🌿</span>
+      <div class="logo-text"><h1>Le Jardin By Pass</h1><span>Statistiques</span></div>
+    </div>
+  </div>
+  <div class="corps" style="flex:1; padding:24px; overflow-y:auto;">
+
+    <!-- FILTRES -->
+    <div style="display:flex; gap:10px; margin-bottom:24px; flex-wrap:wrap; align-items:center;">
+      <button class="table-btn actif" id="btn-jour" onclick="chargerStats('jour')">Aujourd'hui</button>
+      <button class="table-btn" id="btn-semaine" onclick="chargerStats('semaine')">7 derniers jours</button>
+      <button class="table-btn" id="btn-mois" onclick="chargerStats('mois')">30 derniers jours</button>
+      <input type="date" id="date-filtre" style="padding:7px 14px; border:2px solid var(--beige); border-radius:20px; font-family:'Lato',sans-serif; font-size:0.82rem; color:var(--vert-fonce); background:var(--blanc); cursor:pointer;"
+        onchange="chargerStatsDuJour(this.value)"/>
+    </div>
+
+    <!-- TOTAL PRINCIPAL -->
+    <div style="background:var(--vert-fonce); border-radius:20px; padding:28px; color:var(--creme); margin-bottom:20px; text-align:center;">
+      <div style="font-size:0.75rem; letter-spacing:2px; text-transform:uppercase; color:var(--vert-clair); margin-bottom:8px;" id="stats-periode">Aujourd'hui</div>
+      <div style="font-family:'Playfair Display',serif; font-size:2.2rem; font-weight:600;" id="stats-total">0 Ar</div>
+      <div style="font-size:0.85rem; color:rgba(245,240,232,0.6); margin-top:6px;" id="stats-nombre">0 commande(s)</div>
+    </div>
+
+    <!-- DÉTAIL PAR JOUR (semaine/mois) -->
+    <div id="stats-detail-zone"></div>
+
+    <!-- COMMANDES DU JOUR -->
+    <div id="stats-commandes-zone"></div>
+
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab" onclick="allerEcran('commande')">🧾 Commande</button>
+    <button class="nav-tab" onclick="allerEcran('cuisine')">👨‍🍳 Cuisine</button>
+    <button class="nav-tab" onclick="allerEcran('historique')">📋 Historique</button>
+    <button class="nav-tab actif" onclick="allerEcran('stats')">📊 Stats</button>
+  </div>
+</div>
+
+<!-- ════ ÉCRAN CUISINE ════ -->
+<div id="ecran-cuisine" class="ecran">
+  <div class="connexion-bar">
+    <span class="dot" id="dot3"></span>
+    <span id="statut-connexion3">Connexion...</span>
+  </div>
+  <div class="header">
+    <div class="header-left">
+      <span class="logo-leaf">🌿</span>
+      <div class="logo-text"><h1>Le Jardin By Pass</h1><span>Écran cuisine</span></div>
+    </div>
+  </div>
+  <div class="corps">
+    <div id="cuisine-grid" class="cuisine-grid">
+      <div class="cuisine-vide"><span class="icon">🍃</span><p>Aucune commande en attente</p></div>
+    </div>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab" onclick="allerEcran('commande')">🧾 Commande</button>
+    <button class="nav-tab actif" onclick="allerEcran('cuisine')">👨‍🍳 Cuisine</button>
+    <button class="nav-tab" onclick="allerEcran('historique')">📋 Historique</button>
+    <button class="nav-tab" onclick="allerEcran('stats')">📊 Stats</button>
+  </div>
+</div>
+
+<!-- ════ ÉCRAN HISTORIQUE ════ -->
+<div id="ecran-historique" class="ecran">
+  <div class="connexion-bar">
+    <span class="dot" id="dot4"></span>
+    <span id="statut-connexion4">Connexion...</span>
+  </div>
+  <div class="header">
+    <div class="header-left">
+      <span class="logo-leaf">🌿</span>
+      <div class="logo-text"><h1>Le Jardin By Pass</h1><span>Historique</span></div>
+    </div>
+  </div>
+  <div class="corps">
+    <div id="histo-zone"></div>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab" onclick="allerEcran('commande')">🧾 Commande</button>
+    <button class="nav-tab" onclick="allerEcran('cuisine')">👨‍🍳 Cuisine</button>
+    <button class="nav-tab actif" onclick="allerEcran('historique')">📋 Historique</button>
+    <button class="nav-tab" onclick="allerEcran('stats')">📊 Stats</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════
+//  CONNEXION SOCKET.IO
+// ═══════════════════════════════════════
+const socket = io(); // Se connecte automatiquement au serveur
+
+socket.on('connect', () => {
+  setConnexion(true);
+  // Charger les commandes en attente au démarrage
+  fetch('/api/commandes/attente')
+    .then(r => r.json())
+    .then(data => { enAttente = data; renderCuisine(); updateBadgeCuisine(); });
+});
+
+socket.on('disconnect', () => setConnexion(false));
+
+function setConnexion(ok) {
+  ['dot','dot2','dot3','dot4'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.className = 'dot' + (ok ? ' connecte' : ''); }
+  });
+  const msg = ok ? '🟢 Connecté au serveur local' : '🔴 Serveur déconnecté';
+  ['statut-connexion','statut-connexion2','statut-connexion3','statut-connexion4'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = msg;
+  });
+}
+
+// Réception d'une nouvelle commande (depuis un autre écran ou soi-même)
+socket.on('commande_recue', (commande) => {
+  if (!enAttente.find(c => c.id === commande.id)) {
+    enAttente.push(commande);
+    renderCuisine();
+    updateBadgeCuisine();
+  }
+});
+
+// Une commande a été validée en cuisine
+socket.on('commande_validee', ({ dbId, numero, heureValidation }) => {
+  const idx = enAttente.findIndex(c => c.dbId === dbId);
+  if (idx !== -1) {
+    const cmd = enAttente.splice(idx, 1)[0];
+    historique.unshift({ ...cmd, heure_valid: heureValidation, statut: 'validee' });
+    // Archiver dans le serveur correspondant
+    const s = serveurs.find(sv => sv.nom === cmd.serveur);
+    if (s) s.commandes.push(cmd.numero);
+    renderCuisine();
+    updateBadgeCuisine();
+    renderHistorique();
+    showToast(`✅ ${numero} validée !`);
+  }
+});
+
+// ═══════════════════════════════════════
+//  DONNÉES
+// ═══════════════════════════════════════
+const PLATS = [
+  { id:1,  nom:"Poulet rôti",      emoji:"🍗", prix:15000 },
+  { id:2,  nom:"Poisson grillé",   emoji:"🐟", prix:18000 },
+  { id:3,  nom:"Riz sauce tomate", emoji:"🍚", prix:8000  },
+  { id:4,  nom:"Brochettes zébu",  emoji:"🥩", prix:20000 },
+  { id:5,  nom:"Salade fraîche",   emoji:"🥗", prix:7000  },
+  { id:6,  nom:"Légumes sautés",   emoji:"🥦", prix:9000  },
+  { id:7,  nom:"Soupe du jour",    emoji:"🍲", prix:6000  },
+  { id:8,  nom:"Plateau mixte",    emoji:"🍱", prix:22000 },
+  { id:9,  nom:"Frites maison",    emoji:"🍟", prix:5000  },
+  { id:10, nom:"Dessert du chef",  emoji:"🍮", prix:8000  },
+  { id:11, nom:"Jus de fruits",    emoji:"🥤", prix:4000  },
+  { id:12, nom:"Eau minérale",     emoji:"💧", prix:2000  },
+];
+const TABLES = ["T1","T2","T3","T4","T5","T6","T7","T8","T9","T10","Terrasse 1","Terrasse 2","Terrasse 3","Bar"];
+
+// ═══════════════════════════════════════
+//  ÉTAT
+// ═══════════════════════════════════════
+let serveurs      = [];
+let panier        = {};
+let serveurActif  = null;
+let tableActive   = null;
+let compteurCmd   = 1;
+let enAttente     = [];
+let historique    = [];
+
+// ═══════════════════════════════════════
+//  ACCUEIL
+// ═══════════════════════════════════════
+function ajouterServeur() {
+  const input = document.getElementById('input-serveur');
+  const nom = input.value.trim();
+  if (!nom) return;
+  if (serveurs.find(s => s.nom.toLowerCase() === nom.toLowerCase())) { showToast('⚠️ Déjà ajouté'); return; }
+  serveurs.push({ nom, commandes: [] });
+  input.value = '';
+  renderServeurs();
+}
+function supprimerServeur(i) { serveurs.splice(i,1); renderServeurs(); }
+function renderServeurs() {
+  document.getElementById('serveurs-grid').innerHTML = serveurs.map((s,i) => `
+    <div class="serveur-carte">
+      <button class="suppr-serveur" onclick="supprimerServeur(${i})">✕</button>
+      <div class="serveur-avatar">${s.nom[0].toUpperCase()}</div>
+      <div class="serveur-nom">${s.nom}</div>
+      <div class="serveur-stats">${s.commandes.length} commande(s)</div>
+    </div>`).join('');
+  document.getElementById('btn-commencer').disabled = serveurs.length === 0;
+}
+function allerAccueil() {
+  document.getElementById('ecran-accueil').classList.add('actif');
+  document.getElementById('ecran-commande').classList.remove('actif');
+}
+function allerCommande() {
+  document.getElementById('ecran-accueil').classList.remove('actif');
+  document.getElementById('ecran-commande').classList.add('actif');
+  renderServeurTabs(); renderTableTabs(); renderMenu(); renderPanier(); updateInfoBar();
+}
+
+// ═══════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════
+function allerEcran(nom) {
+  ['commande','cuisine','historique','stats'].forEach(e =>
+    document.getElementById('ecran-'+e).classList.remove('actif'));
+  document.getElementById('ecran-'+nom).classList.add('actif');
+  if (nom === 'cuisine') renderCuisine();
+  if (nom === 'historique') renderHistorique();
+  if (nom === 'stats') chargerStats('jour');
+}
+
+// ═══════════════════════════════════════
+//  TABS
+// ═══════════════════════════════════════
+function renderServeurTabs() {
+  document.getElementById('serveur-tabs').innerHTML = serveurs.map((s,i) => `
+    <button class="table-btn ${serveurActif===i?'actif':''}" onclick="setServeur(${i})">
+      ${s.nom[0].toUpperCase()}· ${s.nom}
+    </button>`).join('');
+}
+function setServeur(i) { serveurActif=i; renderServeurTabs(); updateInfoBar(); updateBtnEnvoyer(); }
+function renderTableTabs() {
+  document.getElementById('table-tabs').innerHTML = TABLES.map(t => `
+    <button class="table-btn ${tableActive===t?'actif':''}" onclick="setTable('${t}')">${t}</button>`).join('');
+}
+function setTable(t) { tableActive=t; renderTableTabs(); updateInfoBar(); updateBtnEnvoyer(); }
+function updateInfoBar() {
+  document.getElementById('info-serveur').textContent = serveurActif!==null ? serveurs[serveurActif].nom : '—';
+  document.getElementById('info-table').textContent   = tableActive || '—';
+  document.getElementById('info-num').textContent     = 'CMD-' + String(compteurCmd).padStart(3,'0');
+  document.getElementById('panier-sous-titre').textContent =
+    serveurActif!==null && tableActive ? `${serveurs[serveurActif].nom} · ${tableActive}` : 'Sélectionnez un serveur et une table';
+}
+
+// ═══════════════════════════════════════
+//  MENU & PANIER
+// ═══════════════════════════════════════
+function renderMenu() {
+  document.getElementById('plats-grid').innerHTML = PLATS.map(p => `
+    <div class="plat-card ${panier[p.id]?'selectionne':''}" onclick="togglePlat(${p.id})">
+      <span class="plat-emoji">${p.emoji}</span>
+      <div class="plat-nom">${p.nom}</div>
+      <div class="plat-prix">${p.prix.toLocaleString()} Ar</div>
+      ${panier[p.id] ? `
+      <div class="plat-qty" onclick="event.stopPropagation()">
+        <button class="qty-btn" onclick="changeQty(${p.id},-1)">−</button>
+        <span class="qty-num">${panier[p.id]}</span>
+        <button class="qty-btn" onclick="changeQty(${p.id},1)">+</button>
+      </div>` : ''}
+    </div>`).join('');
+}
+function togglePlat(id) { panier[id] ? delete panier[id] : (panier[id]=1); renderMenu(); renderPanier(); }
+function changeQty(id, delta) { panier[id]=(panier[id]||0)+delta; if(panier[id]<=0) delete panier[id]; renderMenu(); renderPanier(); }
+function renderPanier() {
+  const keys = Object.keys(panier);
+  if (keys.length===0) {
+    document.getElementById('panier-items').innerHTML = `<div class="panier-vide"><span class="icon">🍃</span>Panier vide</div>`;
+    document.getElementById('total-montant').textContent = '0 Ar';
+    updateBtnEnvoyer(); return;
+  }
+  let total = 0;
+  document.getElementById('panier-items').innerHTML = keys.map(id => {
+    const p = PLATS.find(pl => pl.id==id);
+    const sous = p.prix * panier[id]; total += sous;
+    return `<div class="panier-item">
+      <div><div class="nom">${p.emoji} ${p.nom}</div><div class="prix">${sous.toLocaleString()} Ar</div></div>
+      <div class="panier-item-right">
+        <span class="panier-qty">×${panier[id]}</span>
+        <button class="suppr-btn" onclick="changeQty(${id},-99)">✕</button>
+      </div></div>`;
+  }).join('');
+  document.getElementById('total-montant').textContent = total.toLocaleString() + ' Ar';
+  updateBtnEnvoyer();
+}
+function updateBtnEnvoyer() {
+  document.getElementById('btn-envoyer').disabled = !(serveurActif!==null && tableActive && Object.keys(panier).length>0);
+}
+
+// ═══════════════════════════════════════
+//  ENVOYER EN CUISINE → SOCKET
+// ═══════════════════════════════════════
+function envoyerCommande() {
+  if (serveurActif===null || !tableActive || Object.keys(panier).length===0) return;
+  const numCmd = 'CMD-' + String(compteurCmd).padStart(3,'0');
+  compteurCmd++;
+  const commande = {
+    id: Date.now(),
+    numero: numCmd,
+    serveur: serveurs[serveurActif].nom,
+    table: tableActive,
+    heure: new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),
+    note: document.getElementById('note-cmd').value.trim(),
+    items: Object.keys(panier).map(id => {
+      const p = PLATS.find(pl => pl.id==id);
+      return { nom:p.nom, emoji:p.emoji, qty:panier[id], prix:p.prix };
+    }),
+    total: Object.keys(panier).reduce((acc,id) => { const p=PLATS.find(pl=>pl.id==id); return acc+p.prix*panier[id]; }, 0)
+  };
+  // 📡 Envoi via Socket.IO au serveur
+  socket.emit('nouvelle_commande', commande);
+  panier = {};
+  document.getElementById('note-cmd').value = '';
+  renderMenu(); renderPanier(); updateInfoBar();
+  showToast(`✅ ${numCmd} envoyée en cuisine !`);
+}
+
+// ═══════════════════════════════════════
+//  CUISINE
+// ═══════════════════════════════════════
+function renderCuisine() {
+  const grid = document.getElementById('cuisine-grid');
+  if (enAttente.length===0) {
+    grid.innerHTML = `<div class="cuisine-vide"><span class="icon">🍃</span><p>Aucune commande en attente</p></div>`;
+    return;
+  }
+  grid.innerHTML = enAttente.map(cmd => `
+    <div class="commande-card">
+      <div class="commande-card-header">
+        <div class="commande-num">${cmd.numero}</div>
+        <div class="commande-meta">👤 ${cmd.serveur} · 🪑 ${cmd.table || cmd.table_nom} · 🕐 ${cmd.heure}</div>
+      </div>
+      <div class="commande-items">
+        ${cmd.items.map(it => `<div class="commande-ligne"><span>${it.emoji} ${it.nom}</span><span>×${it.qty}</span></div>`).join('')}
+        ${cmd.note ? `<div class="commande-note">📝 ${cmd.note}</div>` : ''}
+      </div>
+      <div class="commande-footer">
+        <button class="btn-valider" onclick="validerCommande(${cmd.dbId || cmd.id}, '${cmd.numero}')">
+          ✅ Commande prête — Valider
+        </button>
+      </div>
+    </div>`).join('');
+}
+function validerCommande(dbId, numero) {
+  // 📡 Envoi de la validation via Socket.IO
+  socket.emit('valider_commande', { dbId, numero });
+}
+function updateBadgeCuisine() {
+  const badge = document.getElementById('badge-cuisine');
+  if (!badge) return;
+  if (enAttente.length>0) { badge.style.display='inline-flex'; badge.textContent=enAttente.length; }
+  else badge.style.display='none';
+}
+
+// ═══════════════════════════════════════
+//  HISTORIQUE
+// ═══════════════════════════════════════
+function renderHistorique() {
+  const zone = document.getElementById('histo-zone');
+  // Charger depuis le serveur
+  fetch('/api/commandes/historique')
+    .then(r => r.json())
+    .then(data => {
+      if (data.length===0) { zone.innerHTML=`<div class="histo-vide">Aucune commande validée</div>`; return; }
+      const parServeur = {};
+      data.forEach(cmd => { if(!parServeur[cmd.serveur]) parServeur[cmd.serveur]=[]; parServeur[cmd.serveur].push(cmd); });
+      zone.innerHTML = Object.entries(parServeur).map(([nom,cmds]) => {
+        const total = cmds.reduce((a,c)=>a+c.total,0);
+        return `<div class="histo-serveur">
+          <div class="histo-serveur-titre">👤 ${nom}
+            <span style="font-size:0.8rem;color:var(--terre);font-family:'Lato',sans-serif;">
+              ${cmds.length} commande(s) · ${total.toLocaleString()} Ar
+            </span>
+          </div>
+          <table class="histo-table">
+            <thead><tr><th>N° Commande</th><th>Table</th><th>Heure</th><th>Validée à</th><th>Total</th></tr></thead>
+            <tbody>
+              ${cmds.map(c=>`<tr>
+                <td><strong>${c.numero}</strong></td>
+                <td>${c.table_nom}</td>
+                <td>${c.heure}</td>
+                <td>${c.heure_valid||'—'}</td>
+                <td>${c.total.toLocaleString()} Ar</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+      }).join('');
+    });
+}
+
+// ═══════════════════════════════════════
+//  STATISTIQUES
+// ═══════════════════════════════════════
+function chargerStats(periode) {
+  // Mettre à jour les boutons actifs
+  ['jour','semaine','mois'].forEach(p => {
+    const btn = document.getElementById('btn-'+p);
+    if (btn) btn.className = 'table-btn' + (p === periode ? ' actif' : '');
+  });
+
+  fetch('/api/stats/' + periode)
+    .then(r => r.json())
+    .then(data => {
+      const labels = { jour: "Aujourd'hui", semaine: '7 derniers jours', mois: '30 derniers jours' };
+      document.getElementById('stats-periode').textContent = labels[periode];
+      document.getElementById('stats-total').textContent = data.total.toLocaleString() + ' Ar';
+
+      if (periode === 'jour') {
+        document.getElementById('stats-nombre').textContent = data.nombre + ' commande(s)';
+        document.getElementById('stats-detail-zone').innerHTML = '';
+        // Afficher les commandes du jour
+        const zone = document.getElementById('stats-commandes-zone');
+        if (data.commandes.length === 0) {
+          zone.innerHTML = `<div class="histo-vide">Aucune commande aujourd'hui</div>`;
+        } else {
+          zone.innerHTML = `
+            <h2 class="section-titre" style="margin-bottom:14px;">📋 Commandes du jour</h2>
+            <table class="histo-table">
+              <thead><tr><th>N°</th><th>Serveur</th><th>Table</th><th>Heure</th><th>Total</th></tr></thead>
+              <tbody>
+                ${data.commandes.map(c => `<tr>
+                  <td><strong>${c.numero}</strong></td>
+                  <td>${c.serveur}</td>
+                  <td>${c.table_nom}</td>
+                  <td>${c.heure}</td>
+                  <td><strong>${c.total.toLocaleString()} Ar</strong></td>
+                </tr>`).join('')}
+              </tbody>
+            </table>`;
+        }
+      } else {
+        // Semaine ou mois : afficher par jour
+        const total = data.parJour.reduce((a,r) => a + r.nombre_jour, 0);
+        document.getElementById('stats-nombre').textContent = total + ' commande(s)';
+        document.getElementById('stats-commandes-zone').innerHTML = '';
+        document.getElementById('stats-detail-zone').innerHTML = `
+          <h2 class="section-titre" style="margin-bottom:14px;">📅 Détail par jour</h2>
+          <table class="histo-table">
+            <thead><tr><th>Date</th><th>Commandes</th><th>Total</th></tr></thead>
+            <tbody>
+              ${data.parJour.length === 0
+                ? `<tr><td colspan="3" style="text-align:center;color:var(--terre);font-style:italic;">Aucune donnée</td></tr>`
+                : data.parJour.map(r => `<tr>
+                    <td>${formatDate(r.date)}</td>
+                    <td>${r.nombre_jour}</td>
+                    <td><strong>${r.total_jour.toLocaleString()} Ar</strong></td>
+                  </tr>`).join('')}
+            </tbody>
+          </table>`;
+      }
+    });
+}
+
+function chargerStatsDuJour(date) {
+  ['jour','semaine','mois'].forEach(p => {
+    const btn = document.getElementById('btn-'+p);
+    if (btn) btn.className = 'table-btn';
+  });
+  fetch('/api/stats/jour?date=' + date)
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('stats-periode').textContent = formatDate(date);
+      document.getElementById('stats-total').textContent = data.total.toLocaleString() + ' Ar';
+      document.getElementById('stats-nombre').textContent = data.nombre + ' commande(s)';
+      document.getElementById('stats-detail-zone').innerHTML = '';
+      const zone = document.getElementById('stats-commandes-zone');
+      if (data.commandes.length === 0) {
+        zone.innerHTML = `<div class="histo-vide">Aucune commande ce jour</div>`;
+      } else {
+        zone.innerHTML = `
+          <h2 class="section-titre" style="margin-bottom:14px;">📋 Commandes du ${formatDate(date)}</h2>
+          <table class="histo-table">
+            <thead><tr><th>N°</th><th>Serveur</th><th>Table</th><th>Heure</th><th>Total</th></tr></thead>
+            <tbody>
+              ${data.commandes.map(c => `<tr>
+                <td><strong>${c.numero}</strong></td>
+                <td>${c.serveur}</td>
+                <td>${c.table_nom}</td>
+                <td>${c.heure}</td>
+                <td><strong>${c.total.toLocaleString()} Ar</strong></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>`;
+      }
+    });
+}
+
+function formatDate(dateStr) {
+  const [y, m, d] = dateStr.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+// ═══════════════════════════════════════
+// ═══════════════════════════════════════
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
